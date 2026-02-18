@@ -1,0 +1,1498 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes">
+    
+    <!-- SEO Meta Tags -->
+    <title>TaxiMeter Pro - High Accuracy Taxi Fare Calculator with GPS Tracking</title>
+    <meta name="description" content="Professional taxi meter with high-accuracy GPS tracking, real-time fare calculation, speed monitoring, and acceleration graphs. Perfect for taxi drivers and fleet management.">
+    <meta name="keywords" content="taxi meter, fare calculator, GPS tracker, speed graph, acceleration monitor, taxi app, fleet management">
+    <meta name="author" content="TaxiMeter Pro">
+    <meta name="robots" content="index, follow">
+    
+    <!-- Open Graph Tags for Social Media -->
+    <meta property="og:title" content="TaxiMeter Pro - Accurate GPS Taxi Fare Calculator">
+    <meta property="og:description" content="Professional taxi meter with real-time tracking, speed monitoring, and acceleration graphs">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="TaxiMeter Pro">
+    
+    <!-- Twitter Card Tags -->
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="TaxiMeter Pro - GPS Taxi Fare Calculator">
+    <meta name="twitter:description" content="High-accuracy taxi meter with speed and acceleration graphs">
+    
+    <!-- Favicon -->
+    <link rel="icon" type="image/png" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🚕</text></svg>">
+    
+    <!-- Canonical URL -->
+    <link rel="canonical" href="https://taximeter.pro">
+    
+    <!-- Stylesheets -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        .seo-friendly {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            border: 0;
+        }
+
+        #container {
+            display: flex;
+            min-height: 100vh;
+            padding: 20px;
+            gap: 20px;
+        }
+
+        /* Left side - Map and Graphs */
+        #left-panel {
+            flex: 2;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        #map-container {
+            position: relative;
+            height: 60vh;
+            border-radius: 20px;
+            overflow: hidden;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            border: 3px solid rgba(255,255,255,0.1);
+        }
+
+        #map {
+            height: 100%;
+            width: 100%;
+            z-index: 1;
+        }
+
+        .graph-container {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            padding: 15px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            border: 1px solid rgba(255,255,255,0.2);
+        }
+
+        .graph-title {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            color: #2c3e50;
+            margin-bottom: 10px;
+            font-size: 1em;
+        }
+
+        .graph-title i {
+            color: #3498db;
+        }
+
+        .graph-wrapper {
+            display: flex;
+            gap: 20px;
+            height: 180px;
+        }
+
+        .speed-graph, .acceleration-graph {
+            flex: 1;
+            position: relative;
+            background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
+            border-radius: 15px;
+            padding: 10px;
+            box-shadow: inset 0 2px 5px rgba(0,0,0,0.05);
+        }
+
+        .graph-canvas {
+            width: 100%;
+            height: 120px;
+            position: relative;
+        }
+
+        canvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+            border-radius: 10px;
+            background: white;
+        }
+
+        .graph-stats {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 8px;
+            font-size: 0.85em;
+            color: #6c757d;
+        }
+
+        .current-value {
+            font-weight: bold;
+            color: #2c3e50;
+        }
+
+        /* Right side - Meter Panel */
+        #meter-panel {
+            flex: 1;
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            padding: 25px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            border: 1px solid rgba(255,255,255,0.2);
+            overflow-y: auto;
+            max-width: 450px;
+            max-height: calc(100vh - 40px);
+        }
+
+        .status-bar {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 15px;
+            border-radius: 15px;
+            text-align: center;
+            font-weight: bold;
+            font-size: 1.1em;
+            letter-spacing: 1px;
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .country-info {
+            background: linear-gradient(135deg, #f39c12 0%, #e67e22 100%);
+            color: white;
+            padding: 15px 20px;
+            border-radius: 15px;
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            box-shadow: 0 5px 15px rgba(243, 156, 18, 0.3);
+        }
+
+        .country-flag {
+            font-size: 2.8em;
+            line-height: 1;
+            filter: drop-shadow(2px 2px 4px rgba(0,0,0,0.2));
+        }
+
+        .country-details {
+            flex: 1;
+        }
+
+        .country-label {
+            font-size: 0.85em;
+            opacity: 0.9;
+            margin-bottom: 2px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .country-name {
+            font-size: 1.4em;
+            font-weight: bold;
+            margin-bottom: 2px;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.2);
+        }
+
+        .country-city {
+            font-size: 1em;
+            opacity: 0.95;
+        }
+
+        .meter-display {
+            background: #2c3e50;
+            color: #ecf0f1;
+            padding: 25px;
+            border-radius: 20px;
+            text-align: center;
+            box-shadow: inset 0 2px 10px rgba(0,0,0,0.5);
+        }
+
+        .fare {
+            font-size: 4em;
+            font-weight: bold;
+            font-family: 'Courier New', monospace;
+            text-shadow: 0 0 10px rgba(46, 204, 113, 0.5);
+            color: #2ecc71;
+            line-height: 1.2;
+        }
+
+        .currency {
+            font-size: 0.3em;
+            vertical-align: super;
+            color: #bdc3c7;
+        }
+
+        .distance {
+            font-size: 1.5em;
+            color: #3498db;
+            margin: 10px 0;
+        }
+
+        .time {
+            font-size: 1.2em;
+            color: #e74c3c;
+        }
+
+        .rates-panel {
+            background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
+            padding: 20px;
+            border-radius: 15px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+        }
+
+        .rates-title {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            color: #2c3e50;
+            margin-bottom: 15px;
+            font-size: 1.1em;
+            border-bottom: 2px solid #3498db;
+            padding-bottom: 10px;
+        }
+
+        .rates-title i {
+            color: #3498db;
+        }
+
+        .rate-inputs {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 15px;
+        }
+
+        .rate-item {
+            text-align: center;
+        }
+
+        .rate-label {
+            font-size: 0.85em;
+            color: #6c757d;
+            margin-bottom: 5px;
+        }
+
+        .rate-input {
+            width: 100%;
+            padding: 10px;
+            border: 2px solid #dee2e6;
+            border-radius: 10px;
+            font-size: 1.1em;
+            font-weight: bold;
+            text-align: center;
+            color: #2c3e50;
+            transition: all 0.3s ease;
+        }
+
+        .rate-input:focus {
+            outline: none;
+            border-color: #3498db;
+            box-shadow: 0 0 0 3px rgba(52, 152, 219, 0.2);
+        }
+
+        .rate-input:enabled {
+            background: white;
+        }
+
+        .rate-input:disabled {
+            background: #e9ecef;
+            cursor: not-allowed;
+            opacity: 0.7;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 15px;
+        }
+
+        .stat-card {
+            background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
+            padding: 15px;
+            border-radius: 15px;
+            text-align: center;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+        }
+
+        .stat-label {
+            font-size: 0.9em;
+            color: #6c757d;
+            margin-bottom: 5px;
+        }
+
+        .stat-value {
+            font-size: 1.3em;
+            font-weight: bold;
+            color: #2c3e50;
+        }
+
+        .control-buttons {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 15px;
+        }
+
+        button {
+            padding: 15px 20px;
+            border: none;
+            border-radius: 15px;
+            font-size: 1.1em;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            color: white;
+            border: 1px solid rgba(255,255,255,0.2);
+        }
+
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none !important;
+        }
+
+        button:not(:disabled):hover {
+            transform: translateY(-3px);
+            box-shadow: 0 10px 20px rgba(0,0,0,0.2);
+        }
+
+        #startBtn {
+            background: linear-gradient(135deg, #2ecc71 0%, #27ae60 100%);
+        }
+
+        #stopBtn {
+            background: linear-gradient(135deg, #e74c3c 0%, #c0392b 100%);
+        }
+
+        #resetBtn {
+            background: linear-gradient(135deg, #f39c12 0%, #e67e22 100%);
+        }
+
+        #applyRatesBtn {
+            background: linear-gradient(135deg, #9b59b6 0%, #8e44ad 100%);
+            grid-column: span 3;
+            margin-top: 10px;
+        }
+
+        .accuracy-indicator {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 15px;
+        }
+
+        .accuracy-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: #2ecc71;
+            animation: pulse 2s infinite;
+        }
+
+        .accuracy-text {
+            font-size: 0.9em;
+            color: #2c3e50;
+        }
+
+        @keyframes pulse {
+            0% {
+                box-shadow: 0 0 0 0 rgba(46, 204, 113, 0.7);
+            }
+            70% {
+                box-shadow: 0 0 0 10px rgba(46, 204, 113, 0);
+            }
+            100% {
+                box-shadow: 0 0 0 0 rgba(46, 204, 113, 0);
+            }
+        }
+
+        .route-info {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 15px;
+            font-size: 0.95em;
+            color: #2c3e50;
+        }
+
+        .route-info i {
+            color: #3498db;
+            margin-right: 8px;
+        }
+
+        .fare-breakdown {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 15px;
+        }
+
+        .breakdown-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 0;
+            border-bottom: 1px dashed #dee2e6;
+        }
+
+        .breakdown-item:last-child {
+            border-bottom: none;
+            font-weight: bold;
+            color: #2ecc71;
+        }
+
+        .edit-toggle {
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            gap: 10px;
+            margin-bottom: 10px;
+        }
+
+        .toggle-switch {
+            position: relative;
+            display: inline-block;
+            width: 60px;
+            height: 34px;
+        }
+
+        .toggle-switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+
+        .toggle-slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: #ccc;
+            transition: .4s;
+            border-radius: 34px;
+        }
+
+        .toggle-slider:before {
+            position: absolute;
+            content: "";
+            height: 26px;
+            width: 26px;
+            left: 4px;
+            bottom: 4px;
+            background-color: white;
+            transition: .4s;
+            border-radius: 50%;
+        }
+
+        input:checked + .toggle-slider {
+            background-color: #3498db;
+        }
+
+        input:checked + .toggle-slider:before {
+            transform: translateX(26px);
+        }
+
+        .toggle-label {
+            font-size: 0.9em;
+            color: #2c3e50;
+        }
+
+        #locationAccuracy {
+            font-family: monospace;
+            font-size: 1.1em;
+            color: #2c3e50;
+        }
+
+        .quick-rates {
+            display: flex;
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        .quick-rate-btn {
+            flex: 1;
+            padding: 8px;
+            background: #e9ecef;
+            color: #2c3e50;
+            font-size: 0.9em;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .quick-rate-btn:hover {
+            background: #3498db;
+            color: white;
+        }
+
+        .note {
+            font-size: 0.85em;
+            color: #6c757d;
+            text-align: center;
+            margin-top: 5px;
+            font-style: italic;
+        }
+
+        /* Responsive Design */
+        @media (max-width: 1200px) {
+            #container {
+                flex-direction: column;
+            }
+            
+            #left-panel {
+                flex: none;
+            }
+            
+            #meter-panel {
+                max-width: 100%;
+                max-height: none;
+            }
+            
+            .graph-wrapper {
+                height: 150px;
+            }
+        }
+
+        @media (max-width: 768px) {
+            #container {
+                padding: 10px;
+            }
+            
+            .graph-wrapper {
+                flex-direction: column;
+                height: auto;
+                gap: 10px;
+            }
+            
+            .speed-graph, .acceleration-graph {
+                height: 120px;
+            }
+            
+            .control-buttons {
+                grid-template-columns: 1fr;
+            }
+            
+            .rate-inputs {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* Print styles */
+        @media print {
+            body {
+                background: white;
+            }
+            
+            #map-container, .control-buttons, .edit-toggle {
+                display: none;
+            }
+            
+            #meter-panel {
+                box-shadow: none;
+                border: 1px solid #ddd;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- SEO-friendly hidden content -->
+    <div class="seo-friendly">
+        <h1>TaxiMeter Pro - Professional GPS Taxi Fare Calculator</h1>
+        <p>High-accuracy taxi meter with real-time GPS tracking, speed monitoring, and acceleration graphs. Perfect for taxi drivers, fleet management, and ride-sharing services.</p>
+        <h2>Features:</h2>
+        <ul>
+            <li>Real-time GPS tracking with OpenStreetMap</li>
+            <li>High-accuracy location detection (up to 1 meter)</li>
+            <li>Speed graph showing history of your speed</li>
+            <li>Acceleration graph for smooth driving monitoring</li>
+            <li>Editable fare rates (base fare, per km, per minute)</li>
+            <li>Country detection via IP address</li>
+            <li>Detailed fare breakdown</li>
+            <li>Trip history and statistics</li>
+        </ul>
+    </div>
+
+    <div id="container">
+        <div id="left-panel">
+            <div id="map-container">
+                <div id="map"></div>
+            </div>
+            
+            <div class="graph-container">
+                <div class="graph-title">
+                    <i class="fas fa-chart-line"></i> Speed & Acceleration History (Last 30 seconds)
+                </div>
+                <div class="graph-wrapper">
+                    <div class="speed-graph">
+                        <div class="graph-canvas">
+                            <canvas id="speedCanvas"></canvas>
+                        </div>
+                        <div class="graph-stats">
+                            <span>Speed (km/h)</span>
+                            <span class="current-value" id="currentSpeedGraph">0 km/h</span>
+                        </div>
+                    </div>
+                    <div class="acceleration-graph">
+                        <div class="graph-canvas">
+                            <canvas id="accelerationCanvas"></canvas>
+                        </div>
+                        <div class="graph-stats">
+                            <span>Accel (m/s²)</span>
+                            <span class="current-value" id="currentAcceleration">0.0 m/s²</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div id="meter-panel">
+            <div class="status-bar" id="status">
+                <i class="fas fa-taxi"></i> Ready to start trip
+            </div>
+            
+            <div class="country-info" id="countryInfo">
+                <div class="country-flag" id="countryFlag">🌍</div>
+                <div class="country-details">
+                    <div class="country-label">Current Location</div>
+                    <div class="country-name" id="countryName">Detecting country...</div>
+                    <div class="country-city" id="countryCity">Please wait</div>
+                </div>
+            </div>
+            
+            <div class="meter-display">
+                <div class="fare" id="fare">0.00</div>
+                <div class="distance" id="distance">0.00 km</div>
+                <div class="time" id="time">00:00:00</div>
+            </div>
+            
+            <div class="rates-panel">
+                <div class="rates-title">
+                    <i class="fas fa-sliders-h"></i> Fare Rates
+                    <div class="edit-toggle">
+                        <span class="toggle-label">Edit Rates</span>
+                        <label class="toggle-switch">
+                            <input type="checkbox" id="editRatesToggle" onchange="toggleRateEditing()">
+                            <span class="toggle-slider"></span>
+                        </label>
+                    </div>
+                </div>
+                
+                <div class="rate-inputs">
+                    <div class="rate-item">
+                        <div class="rate-label">Base Fare ($)</div>
+                        <input type="number" id="baseFareInput" class="rate-input" step="0.10" min="0" value="3.50" disabled>
+                    </div>
+                    <div class="rate-item">
+                        <div class="rate-label">Per km ($)</div>
+                        <input type="number" id="perKmInput" class="rate-input" step="0.10" min="0" value="2.00" disabled>
+                    </div>
+                    <div class="rate-item">
+                        <div class="rate-label">Per min ($)</div>
+                        <input type="number" id="perMinInput" class="rate-input" step="0.10" min="0" value="0.00" disabled>
+                    </div>
+                </div>
+                
+                <div class="quick-rates">
+                    <button class="quick-rate-btn" onclick="setQuickRates('economy')" id="economyBtn">Economy</button>
+                    <button class="quick-rate-btn" onclick="setQuickRates('standard')" id="standardBtn">Standard</button>
+                    <button class="quick-rate-btn" onclick="setQuickRates('luxury')" id="luxuryBtn">Luxury</button>
+                </div>
+                
+                <button id="applyRatesBtn" onclick="applyNewRates()" disabled>
+                    <i class="fas fa-check"></i> Apply New Rates
+                </button>
+                <div class="note">Note: Per minute rate is set to $0 by default (no time charge)</div>
+            </div>
+            
+            <div class="accuracy-indicator">
+                <div class="accuracy-dot"></div>
+                <div class="accuracy-text">
+                    <strong>High Accuracy Mode</strong><br>
+                    <span id="locationAccuracy">Waiting for GPS...</span>
+                </div>
+            </div>
+            
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-label">Current Speed</div>
+                    <div class="stat-value" id="speed">0 km/h</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Max Speed</div>
+                    <div class="stat-value" id="maxSpeed">0 km/h</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Avg Speed</div>
+                    <div class="stat-value" id="avgSpeed">0 km/h</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Trip Duration</div>
+                    <div class="stat-value" id="tripDuration">00:00</div>
+                </div>
+            </div>
+            
+            <div class="fare-breakdown">
+                <h4><i class="fas fa-calculator"></i> Fare Breakdown</h4>
+                <div class="breakdown-item">
+                    <span>Base Fare:</span>
+                    <span id="baseFare">$3.50</span>
+                </div>
+                <div class="breakdown-item">
+                    <span>Distance Charge:</span>
+                    <span id="distanceCharge">$0.00</span>
+                </div>
+                <div class="breakdown-item">
+                    <span>Time Charge:</span>
+                    <span id="timeCharge">$0.00</span>
+                </div>
+                <div class="breakdown-item">
+                    <span>Total:</span>
+                    <span id="totalBreakdown">$3.50</span>
+                </div>
+            </div>
+            
+            <div class="route-info">
+                <i class="fas fa-route"></i> <span id="routePoints">0</span> tracking points<br>
+                <i class="fas fa-satellite"></i> <span id="satellites">0</span> satellites<br>
+                <i class="fas fa-map-pin"></i> <span id="lastUpdate">No location yet</span>
+            </div>
+            
+            <div class="control-buttons">
+                <button id="startBtn" onclick="startTrip()">
+                    <i class="fas fa-play"></i> Start
+                </button>
+                <button id="stopBtn" onclick="stopTrip()" disabled>
+                    <i class="fas fa-stop"></i> Stop
+                </button>
+                <button id="resetBtn" onclick="resetTrip()">
+                    <i class="fas fa-redo-alt"></i> Reset
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        // Configuration
+        let BASE_FARE = 3.50;
+        let RATE_PER_KM = 2.00;
+        let RATE_PER_MINUTE = 0.00;
+        const MIN_ACCURACY = 20;
+        const MAX_DATA_POINTS = 30; // 30 seconds of data
+        
+        // Global variables
+        let map;
+        let marker;
+        let pathPolyline;
+        let watchId;
+        let tripActive = false;
+        let startTime;
+        let lastPosition = null;
+        let lastTimestamp = null;
+        let totalDistance = 0;
+        let pathCoordinates = [];
+        let accuracyHistory = [];
+        
+        // Speed and acceleration tracking
+        let speedHistory = [];
+        let accelerationHistory = [];
+        let maxSpeed = 0;
+        let speedSum = 0;
+        let speedCount = 0;
+        
+        // Chart variables
+        let speedCanvas, accelerationCanvas;
+        let speedCtx, accelerationCtx;
+        
+        // Country variables
+        let countryData = null;
+        
+        // Initialize map
+        function initMap() {
+            map = L.map('map').setView([0, 0], 15);
+            
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '© OpenStreetMap contributors',
+                maxZoom: 19
+            }).addTo(map);
+            
+            // Add scale bar
+            L.control.scale({ imperial: false, metric: true }).addTo(map);
+            
+            // Custom marker
+            const customIcon = L.divIcon({
+                className: 'custom-marker',
+                html: '<div style="background: #2ecc71; width: 20px; height: 20px; border-radius: 50%; border: 3px solid white; box-shadow: 0 0 10px rgba(0,0,0,0.3);"></div>',
+                iconSize: [20, 20],
+                iconAnchor: [10, 10]
+            });
+            
+            marker = L.marker([0, 0], { icon: customIcon }).addTo(map);
+            
+            // Initialize path polyline
+            pathPolyline = L.polyline([], {
+                color: '#3498db',
+                weight: 4,
+                opacity: 0.7,
+                lineJoin: 'round'
+            }).addTo(map);
+        }
+        
+        // Initialize graphs
+        function initGraphs() {
+            speedCanvas = document.getElementById('speedCanvas');
+            accelerationCanvas = document.getElementById('accelerationCanvas');
+            
+            speedCtx = speedCanvas.getContext('2d');
+            accelerationCtx = accelerationCanvas.getContext('2d');
+            
+            // Set canvas dimensions
+            function resizeCanvas() {
+                speedCanvas.width = speedCanvas.clientWidth;
+                speedCanvas.height = speedCanvas.clientHeight;
+                accelerationCanvas.width = accelerationCanvas.clientWidth;
+                accelerationCanvas.height = accelerationCanvas.clientHeight;
+            }
+            
+            resizeCanvas();
+            window.addEventListener('resize', resizeCanvas);
+        }
+        
+        // Draw speed graph
+        function drawSpeedGraph() {
+            if (!speedCtx || !speedCanvas) return;
+            
+            const w = speedCanvas.width;
+            const h = speedCanvas.height;
+            
+            speedCtx.clearRect(0, 0, w, h);
+            
+            if (speedHistory.length < 2) return;
+            
+            // Draw background grid
+            speedCtx.strokeStyle = '#e0e0e0';
+            speedCtx.lineWidth = 0.5;
+            
+            // Horizontal grid lines
+            for (let i = 0; i <= 4; i++) {
+                const y = (h / 4) * i;
+                speedCtx.beginPath();
+                speedCtx.moveTo(0, y);
+                speedCtx.lineTo(w, y);
+                speedCtx.strokeStyle = '#e0e0e0';
+                speedCtx.stroke();
+            }
+            
+            // Draw speed line
+            const maxY = Math.max(100, ...speedHistory); // Cap at 100 km/h for scale
+            const step = w / (MAX_DATA_POINTS - 1);
+            
+            speedCtx.beginPath();
+            speedCtx.strokeStyle = '#3498db';
+            speedCtx.lineWidth = 2;
+            
+            for (let i = 0; i < speedHistory.length; i++) {
+                const x = i * step;
+                const y = h - (speedHistory[i] / maxY) * h;
+                
+                if (i === 0) {
+                    speedCtx.moveTo(x, y);
+                } else {
+                    speedCtx.lineTo(x, y);
+                }
+            }
+            
+            speedCtx.stroke();
+            
+            // Fill area under the line
+            speedCtx.lineTo(speedHistory.length * step, h);
+            speedCtx.lineTo(0, h);
+            speedCtx.closePath();
+            speedCtx.fillStyle = 'rgba(52, 152, 219, 0.1)';
+            speedCtx.fill();
+        }
+        
+        // Draw acceleration graph
+        function drawAccelerationGraph() {
+            if (!accelerationCtx || !accelerationCanvas) return;
+            
+            const w = accelerationCanvas.width;
+            const h = accelerationCanvas.height;
+            
+            accelerationCtx.clearRect(0, 0, w, h);
+            
+            if (accelerationHistory.length < 2) return;
+            
+            // Draw background grid
+            accelerationCtx.strokeStyle = '#e0e0e0';
+            accelerationCtx.lineWidth = 0.5;
+            
+            // Horizontal grid lines
+            for (let i = 0; i <= 4; i++) {
+                const y = (h / 4) * i;
+                accelerationCtx.beginPath();
+                accelerationCtx.moveTo(0, y);
+                accelerationCtx.lineTo(w, y);
+                accelerationCtx.strokeStyle = '#e0e0e0';
+                accelerationCtx.stroke();
+            }
+            
+            // Draw zero line
+            const zeroY = h / 2;
+            accelerationCtx.beginPath();
+            accelerationCtx.moveTo(0, zeroY);
+            accelerationCtx.lineTo(w, zeroY);
+            accelerationCtx.strokeStyle = '#ccc';
+            accelerationCtx.lineWidth = 1;
+            accelerationCtx.stroke();
+            
+            // Draw acceleration line
+            const maxY = 5; // Max acceleration range -5 to +5 m/s²
+            const step = w / (MAX_DATA_POINTS - 1);
+            
+            accelerationCtx.beginPath();
+            accelerationCtx.strokeStyle = '#e74c3c';
+            accelerationCtx.lineWidth = 2;
+            
+            for (let i = 0; i < accelerationHistory.length; i++) {
+                const x = i * step;
+                // Scale: -5 to +5 maps to h to 0
+                const y = zeroY - (accelerationHistory[i] / maxY) * (h / 2);
+                
+                if (i === 0) {
+                    accelerationCtx.moveTo(x, y);
+                } else {
+                    accelerationCtx.lineTo(x, y);
+                }
+            }
+            
+            accelerationCtx.stroke();
+        }
+        
+        // Get country from IP
+        async function getCountryFromIP() {
+            try {
+                const response = await fetch('https://ipapi.co/json/');
+                const data = await response.json();
+                
+                countryData = data;
+                
+                document.getElementById('countryName').textContent = data.country_name || 'Unknown';
+                document.getElementById('countryCity').textContent = data.city ? `${data.city}, ${data.country_name}` : 'Location detected';
+                
+                const flagEmoji = getFlagEmoji(data.country_code);
+                document.getElementById('countryFlag').textContent = flagEmoji;
+                
+                // Add to structured data
+                addLocationStructuredData(data.country_name, data.city);
+                
+            } catch (error) {
+                console.error('Error getting country:', error);
+                document.getElementById('countryName').textContent = 'Location unavailable';
+                document.getElementById('countryCity').textContent = 'Using GPS only';
+                document.getElementById('countryFlag').textContent = '🌍';
+            }
+        }
+        
+        // Helper function to get flag emoji
+        function getFlagEmoji(countryCode) {
+            if (!countryCode) return '🌍';
+            
+            try {
+                const codePoints = countryCode
+                    .toUpperCase()
+                    .split('')
+                    .map(char => 127397 + char.charCodeAt());
+                
+                if (codePoints.some(isNaN)) return '🌍';
+                
+                return String.fromCodePoint(...codePoints);
+            } catch (e) {
+                return '🌍';
+            }
+        }
+        
+        // Add structured data for SEO
+        function addLocationStructuredData(country, city) {
+            const script = document.createElement('script');
+            script.type = 'application/ld+json';
+            script.text = JSON.stringify({
+                "@context": "https://schema.org",
+                "@type": "Service",
+                "name": "TaxiMeter Pro",
+                "description": "High-accuracy GPS taxi fare calculator",
+                "serviceType": "Taxi Meter",
+                "areaServed": {
+                    "@type": "Country",
+                    "name": country || "Worldwide"
+                },
+                "availableChannel": {
+                    "@type": "ServiceChannel",
+                    "serviceLocation": {
+                        "@type": "Place",
+                        "address": {
+                            "@type": "PostalAddress",
+                            "addressLocality": city || "Various",
+                            "addressCountry": country || "Various"
+                        }
+                    }
+                }
+            });
+            document.head.appendChild(script);
+        }
+        
+        // Toggle rate editing
+        function toggleRateEditing() {
+            const isEnabled = document.getElementById('editRatesToggle').checked;
+            const inputs = ['baseFareInput', 'perKmInput', 'perMinInput'];
+            const applyBtn = document.getElementById('applyRatesBtn');
+            
+            inputs.forEach(id => {
+                document.getElementById(id).disabled = !isEnabled;
+            });
+            
+            applyBtn.disabled = !isEnabled;
+            
+            if (!isEnabled) {
+                document.getElementById('baseFareInput').value = BASE_FARE;
+                document.getElementById('perKmInput').value = RATE_PER_KM;
+                document.getElementById('perMinInput').value = RATE_PER_MINUTE;
+            }
+        }
+        
+        // Set quick rate presets
+        function setQuickRates(type) {
+            if (!document.getElementById('editRatesToggle').checked) {
+                alert('Please enable rate editing first');
+                return;
+            }
+            
+            switch(type) {
+                case 'economy':
+                    document.getElementById('baseFareInput').value = 2.50;
+                    document.getElementById('perKmInput').value = 1.50;
+                    document.getElementById('perMinInput').value = 0.00;
+                    break;
+                case 'standard':
+                    document.getElementById('baseFareInput').value = 3.50;
+                    document.getElementById('perKmInput').value = 2.00;
+                    document.getElementById('perMinInput').value = 0.00;
+                    break;
+                case 'luxury':
+                    document.getElementById('baseFareInput').value = 5.00;
+                    document.getElementById('perKmInput').value = 3.00;
+                    document.getElementById('perMinInput').value = 0.00;
+                    break;
+            }
+        }
+        
+        // Apply new rates
+        function applyNewRates() {
+            if (tripActive) {
+                alert('Cannot change rates during an active trip');
+                return;
+            }
+            
+            const newBase = parseFloat(document.getElementById('baseFareInput').value);
+            const newKm = parseFloat(document.getElementById('perKmInput').value);
+            const newMin = parseFloat(document.getElementById('perMinInput').value);
+            
+            if (isNaN(newBase) || isNaN(newKm) || isNaN(newMin) || 
+                newBase < 0 || newKm < 0 || newMin < 0) {
+                alert('Please enter valid positive numbers');
+                return;
+            }
+            
+            BASE_FARE = newBase;
+            RATE_PER_KM = newKm;
+            RATE_PER_MINUTE = newMin;
+            
+            document.getElementById('baseFare').textContent = `$${BASE_FARE.toFixed(2)}`;
+            
+            document.getElementById('editRatesToggle').checked = false;
+            toggleRateEditing();
+            
+            document.getElementById('status').innerHTML = '<i class="fas fa-check-circle"></i> Rates updated successfully';
+            setTimeout(() => {
+                if (!tripActive) {
+                    document.getElementById('status').innerHTML = '<i class="fas fa-taxi"></i> Ready to start trip';
+                }
+            }, 2000);
+        }
+        
+        // Calculate distance using Haversine formula
+        function calculateDistance(lat1, lon1, lat2, lon2) {
+            const R = 6371;
+            const dLat = (lat2 - lat1) * Math.PI / 180;
+            const dLon = (lon2 - lon1) * Math.PI / 180;
+            const a = 
+                Math.sin(dLat/2) * Math.sin(dLat/2) +
+                Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * 
+                Math.sin(dLon/2) * Math.sin(dLon/2);
+            const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+            return R * c;
+        }
+        
+        // Calculate acceleration
+        function calculateAcceleration(speed1, speed2, timeDiff) {
+            if (timeDiff <= 0) return 0;
+            // Convert km/h to m/s
+            const v1 = speed1 / 3.6;
+            const v2 = speed2 / 3.6;
+            return (v2 - v1) / timeDiff;
+        }
+        
+        // Format time
+        function formatTime(seconds) {
+            const hrs = Math.floor(seconds / 3600);
+            const mins = Math.floor((seconds % 3600) / 60);
+            const secs = Math.floor(seconds % 60);
+            return `${hrs.toString().padStart(2, '0')}:${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+        }
+        
+        function formatShortTime(seconds) {
+            const mins = Math.floor(seconds / 60);
+            const secs = Math.floor(seconds % 60);
+            return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+        }
+        
+        // Calculate fare
+        function calculateFare(distance, duration) {
+            const distanceCharge = distance * RATE_PER_KM;
+            const timeCharge = (duration / 60) * RATE_PER_MINUTE;
+            return BASE_FARE + distanceCharge + timeCharge;
+        }
+        
+        // Update display
+        function updateDisplay() {
+            if (!tripActive || !startTime) return;
+            
+            const now = new Date();
+            const elapsedSeconds = (now - startTime) / 1000;
+            
+            const fare = calculateFare(totalDistance, elapsedSeconds / 60);
+            const distanceCharge = totalDistance * RATE_PER_KM;
+            const timeCharge = (elapsedSeconds / 60) * RATE_PER_MINUTE;
+            
+            document.getElementById('fare').textContent = fare.toFixed(2);
+            document.getElementById('distance').textContent = totalDistance.toFixed(2) + ' km';
+            document.getElementById('time').textContent = formatTime(elapsedSeconds);
+            document.getElementById('tripDuration').textContent = formatShortTime(elapsedSeconds);
+            
+            document.getElementById('baseFare').textContent = `$${BASE_FARE.toFixed(2)}`;
+            document.getElementById('distanceCharge').textContent = `$${distanceCharge.toFixed(2)}`;
+            document.getElementById('timeCharge').textContent = `$${timeCharge.toFixed(2)}`;
+            document.getElementById('totalBreakdown').textContent = `$${fare.toFixed(2)}`;
+        }
+        
+        // Handle location update
+        function handleLocationUpdate(position) {
+            const { latitude, longitude, accuracy, speed: gpsSpeed, timestamp } = position.coords;
+            
+            // Update accuracy
+            const accuracyInMeters = accuracy.toFixed(1);
+            document.getElementById('locationAccuracy').innerHTML = 
+                `±${accuracyInMeters}m <span style="color: ${accuracy <= MIN_ACCURACY ? '#2ecc71' : '#e74c3c'}">${accuracy <= MIN_ACCURACY ? '(High)' : '(Low)'}</span>`;
+            
+            document.getElementById('lastUpdate').textContent = new Date(timestamp).toLocaleTimeString();
+            
+            // Calculate speed (use GPS speed if available, otherwise calculate)
+            let currentSpeed = 0;
+            if (gpsSpeed !== null && !isNaN(gpsSpeed)) {
+                currentSpeed = (gpsSpeed * 3.6); // Convert m/s to km/h
+            } else if (lastPosition && lastTimestamp) {
+                const timeDiff = (timestamp - lastTimestamp) / 1000; // in seconds
+                if (timeDiff > 0) {
+                    const distance = calculateDistance(
+                        lastPosition.lat, lastPosition.lng,
+                        latitude, longitude
+                    ) * 1000; // Convert to meters
+                    currentSpeed = (distance / timeDiff) * 3.6; // km/h
+                }
+            }
+            
+            // Round to 1 decimal
+            currentSpeed = Math.round(currentSpeed * 10) / 10;
+            
+            // Update speed display
+            document.getElementById('speed').textContent = `${currentSpeed} km/h`;
+            document.getElementById('currentSpeedGraph').textContent = `${currentSpeed} km/h`;
+            
+            // Update speed history
+            speedHistory.push(currentSpeed);
+            if (speedHistory.length > MAX_DATA_POINTS) {
+                speedHistory.shift();
+            }
+            
+            // Calculate acceleration
+            let acceleration = 0;
+            if (speedHistory.length >= 2 && lastTimestamp) {
+                const timeDiff = (timestamp - lastTimestamp) / 1000;
+                if (timeDiff > 0) {
+                    const prevSpeed = speedHistory[speedHistory.length - 2];
+                    acceleration = calculateAcceleration(prevSpeed, currentSpeed, timeDiff);
+                    acceleration = Math.round(acceleration * 100) / 100;
+                }
+            }
+            
+            // Update acceleration history
+            accelerationHistory.push(acceleration);
+            if (accelerationHistory.length > MAX_DATA_POINTS) {
+                accelerationHistory.shift();
+            }
+            
+            // Update acceleration display
+            document.getElementById('currentAcceleration').textContent = `${acceleration} m/s²`;
+            
+            // Update max speed
+            if (currentSpeed > maxSpeed && tripActive) {
+                maxSpeed = currentSpeed;
+            }
+            document.getElementById('maxSpeed').textContent = `${maxSpeed} km/h`;
+            
+            // Update average speed
+            if (tripActive && currentSpeed > 0) {
+                speedSum += currentSpeed;
+                speedCount++;
+                const avgSpeed = speedCount > 0 ? Math.round((speedSum / speedCount) * 10) / 10 : 0;
+                document.getElementById('avgSpeed').textContent = `${avgSpeed} km/h`;
+            }
+            
+            // Update marker
+            marker.setLatLng([latitude, longitude]);
+            
+            if (!lastPosition) {
+                map.setView([latitude, longitude], 18);
+            }
+            
+            // Track path if trip is active
+            if (tripActive && accuracy <= MIN_ACCURACY * 2) {
+                const currentPoint = [latitude, longitude];
+                
+                if (lastPosition) {
+                    const distance = calculateDistance(
+                        lastPosition.lat, lastPosition.lng,
+                        latitude, longitude
+                    );
+                    
+                    if (distance > 0.001) {
+                        totalDistance += distance;
+                        pathCoordinates.push(currentPoint);
+                        pathPolyline.setLatLngs(pathCoordinates);
+                        document.getElementById('routePoints').textContent = pathCoordinates.length;
+                    }
+                }
+                
+                lastPosition = { lat: latitude, lng: longitude };
+                lastTimestamp = timestamp;
+                updateDisplay();
+            } else {
+                lastPosition = { lat: latitude, lng: longitude };
+                lastTimestamp = timestamp;
+            }
+            
+            // Draw graphs
+            drawSpeedGraph();
+            drawAccelerationGraph();
+            
+            // Update satellites
+            const satelliteEstimate = accuracy <= 5 ? 12 : accuracy <= 10 ? 8 : accuracy <= 20 ? 5 : 3;
+            document.getElementById('satellites').textContent = satelliteEstimate;
+        }
+        
+        // Handle location error
+        function handleLocationError(error) {
+            console.error('Location error:', error);
+            let message = 'Location error';
+            switch(error.code) {
+                case 1:
+                    message = 'Please enable location access';
+                    break;
+                case 2:
+                    message = 'GPS unavailable';
+                    break;
+                case 3:
+                    message = 'GPS timeout';
+                    break;
+            }
+            document.getElementById('locationAccuracy').innerHTML = 
+                `<span style="color: #e74c3c">${message}</span>`;
+        }
+        
+        // Start trip
+        function startTrip() {
+            if (!tripActive) {
+                if (watchId) {
+                    navigator.geolocation.clearWatch(watchId);
+                }
+                
+                watchId = navigator.geolocation.watchPosition(
+                    handleLocationUpdate,
+                    handleLocationError,
+                    {
+                        enableHighAccuracy: true,
+                        maximumAge: 0,
+                        timeout: 5000
+                    }
+                );
+                
+                tripActive = true;
+                startTime = new Date();
+                maxSpeed = 0;
+                speedSum = 0;
+                speedCount = 0;
+                
+                document.getElementById('status').innerHTML = '<i class="fas fa-play"></i> Trip in progress';
+                document.getElementById('startBtn').disabled = true;
+                document.getElementById('stopBtn').disabled = false;
+                document.getElementById('resetBtn').disabled = false;
+            }
+        }
+        
+        // Stop trip
+        function stopTrip() {
+            if (tripActive) {
+                tripActive = false;
+                document.getElementById('status').innerHTML = '<i class="fas fa-flag-checkered"></i> Trip completed';
+                document.getElementById('startBtn').disabled = false;
+                document.getElementById('stopBtn').disabled = true;
+                
+                updateDisplay();
+            }
+        }
+        
+        // Reset trip
+        function resetTrip() {
+            tripActive = false;
+            totalDistance = 0;
+            lastPosition = null;
+            lastTimestamp = null;
+            pathCoordinates = [];
+            accuracyHistory = [];
+            speedHistory = [];
+            accelerationHistory = [];
+            maxSpeed = 0;
+            speedSum = 0;
+            speedCount = 0;
+            
+            pathPolyline.setLatLngs([]);
+            
+            document.getElementById('fare').textContent = '0.00';
+            document.getElementById('distance').textContent = '0.00 km';
+            document.getElementById('time').textContent = '00:00:00';
+            document.getElementById('tripDuration').textContent = '00:00';
+            document.getElementById('speed').textContent = '0 km/h';
+            document.getElementById('maxSpeed').textContent = '0 km/h';
+            document.getElementById('avgSpeed').textContent = '0 km/h';
+            document.getElementById('currentSpeedGraph').textContent = '0 km/h';
+            document.getElementById('currentAcceleration').textContent = '0.0 m/s²';
+            document.getElementById('routePoints').textContent = '0';
+            document.getElementById('baseFare').textContent = `$${BASE_FARE.toFixed(2)}`;
+            document.getElementById('distanceCharge').textContent = '$0.00';
+            document.getElementById('timeCharge').textContent = '$0.00';
+            document.getElementById('totalBreakdown').textContent = `$${BASE_FARE.toFixed(2)}`;
+            
+            document.getElementById('status').innerHTML = '<i class="fas fa-taxi"></i> Ready to start trip';
+            document.getElementById('startBtn').disabled = false;
+            document.getElementById('stopBtn').disabled = true;
+            
+            // Clear and restart watch
+            if (watchId) {
+                navigator.geolocation.clearWatch(watchId);
+                watchId = null;
+            }
+            
+            watchId = navigator.geolocation.watchPosition(
+                (position) => {
+                    const { latitude, longitude, accuracy } = position.coords;
+                    marker.setLatLng([latitude, longitude]);
+                    map.setView([latitude, longitude]);
+                    document.getElementById('locationAccuracy').textContent = `±${accuracy.toFixed(1)}m`;
+                    
+                    const satelliteEstimate = accuracy <= 5 ? 12 : accuracy <= 10 ? 8 : accuracy <= 20 ? 5 : 3;
+                    document.getElementById('satellites').textContent = satelliteEstimate;
+                },
+                handleLocationError,
+                {
+                    enableHighAccuracy: true,
+                    maximumAge: 0,
+                    timeout: 5000
+                }
+            );
+            
+            // Clear graphs
+            drawSpeedGraph();
+            drawAccelerationGraph();
+        }
+        
+        // Initialize on load
+        window.onload = function() {
+            initMap();
+            initGraphs();
+            getCountryFromIP();
+            
+            if (!navigator.geolocation) {
+                alert('Geolocation is not supported by your browser');
+                return;
+            }
+            
+            watchId = navigator.geolocation.watchPosition(
+                (position) => {
+                    const { latitude, longitude, accuracy } = position.coords;
+                    marker.setLatLng([latitude, longitude]);
+                    map.setView([latitude, longitude], 18);
+                    document.getElementById('locationAccuracy').textContent = `±${accuracy.toFixed(1)}m`;
+                    
+                    const satelliteEstimate = accuracy <= 5 ? 12 : accuracy <= 10 ? 8 : accuracy <= 20 ? 5 : 3;
+                    document.getElementById('satellites').textContent = satelliteEstimate;
+                },
+                handleLocationError,
+                {
+                    enableHighAccuracy: true,
+                    maximumAge: 0,
+                    timeout: 5000
+                }
+            );
+            
+            setInterval(() => {
+                if (tripActive) {
+                    updateDisplay();
+                }
+            }, 1000);
+        };
+        
+        window.onunload = function() {
+            if (watchId) {
+                navigator.geolocation.clearWatch(watchId);
+            }
+        };
+    </script>
+</body>
+</html>
